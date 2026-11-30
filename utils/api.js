@@ -307,7 +307,7 @@ const APIs = {
       throw lastError;
     };
     
-    const apiUrl = `https://eliteprotech-apis.zone.id/download/ytmp3?url=${encodeURIComponent(youtubeUrl)}`;
+    const apiUrl = `https://api.eliteprotech.site/download/ytmp3?url=${encodeURIComponent(youtubeUrl)}`;
     const res = await tryRequest(() => axios.get(apiUrl, AXIOS_DEFAULTS));
     const download = res?.data?.download;
     if (res?.data?.status && download?.downloadUrl) {
@@ -344,15 +344,15 @@ const APIs = {
       throw lastError;
     };
     
-    const apiUrl = `https://eliteprotech-apis.zone.id/ytdown?url=${encodeURIComponent(youtubeUrl)}&format=mp4`;
+    const apiUrl = `https://api.eliteprotech.site/download/ytmp4?url=${encodeURIComponent(youtubeUrl)}`;
     const res = await tryRequest(() => axios.get(apiUrl, AXIOS_DEFAULTS));
-    if (res?.data?.success && res?.data?.downloadURL) {
+    if (res?.data?.status && res?.data?.result?.download_url) {
       return {
-        download: res.data.downloadURL,
-        title: res.data.title
+        download: res.data.result.download_url,
+        title: res.data.result.title
       };
     }
-    throw new Error('EliteProTech ytdown video returned no download');
+    throw new Error('EliteProTech ytmp4 video returned no download');
   },
   
   // Video Download APIs
@@ -465,7 +465,7 @@ const APIs = {
   // Screenshot Website API
   screenshotWebsite: async (url) => {
     try {
-      const apiUrl = `https://eliteprotech-apis.zone.id/ssweb?url=${encodeURIComponent(url)}`;
+      const apiUrl = `https://api.eliteprotech.site/tools/ssweb?url=${encodeURIComponent(url)}`;
       const response = await axios.get(apiUrl, {
         timeout: 30000,
         responseType: 'arraybuffer',

@@ -58,7 +58,7 @@ async function fetchKnight(url) {
 }
 
 async function fetchElite(url) {
-  const { data } = await axios.get('https://eliteprotech-apis.zone.id/x', {
+  const { data } = await axios.get('https://api.eliteprotech.site/download/x', {
     params: { url },
     timeout: 30000,
     headers: HEADERS,
