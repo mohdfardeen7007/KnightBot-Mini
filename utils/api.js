@@ -355,6 +355,45 @@ const APIs = {
     throw new Error('EliteProTech ytmp4 video returned no download');
   },
   
+  // EliteProTech YouTube search — GET /search/ytsearch (works for keywords, video IDs and links)
+  searchYouTube: async (query) => {
+    const apiUrl = `https://api.eliteprotech.site/search/ytsearch?q=${encodeURIComponent(query)}`;
+    const { data } = await axios.get(apiUrl, {
+      timeout: 30000,
+      headers: {
+        'accept': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+      }
+    });
+
+    const videos = data?.results?.videos || data?.videos;
+    if (!Array.isArray(videos) || videos.length === 0) {
+      throw new Error('EliteProTech ytsearch returned no videos');
+    }
+
+    const first = videos[0];
+    const videoId =
+      first.id || (String(first.url || '').match(/[?&]v=([a-zA-Z0-9_-]{11})/) || [])[1] || null;
+    if (!videoId && !first.url) throw new Error('EliteProTech ytsearch returned an unusable result');
+
+    return {
+      videoId,
+      url: first.url || `https://www.youtube.com/watch?v=${videoId}`,
+      title: first.title || 'YouTube Audio',
+      thumbnail: first.thumbnail || (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : null),
+      timestamp: first.duration || '—',
+      views: first.views,
+      videos: videos.map((v) => ({
+        videoId: v.id || null,
+        url: v.url,
+        title: v.title,
+        thumbnail: v.thumbnail,
+        timestamp: v.duration,
+        views: v.views,
+      })),
+    };
+  },
+  
   // Video Download APIs
   getYupraVideoByUrl: async (youtubeUrl) => {
     const AXIOS_DEFAULTS = {
