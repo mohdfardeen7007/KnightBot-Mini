@@ -31,17 +31,6 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-const SEARCH_TIMEOUT_MS = 20000;
-
-// Bound a promise so a slow/hanging provider can never stall the whole command.
-function withTimeout(promise, ms, label) {
-  let timer;
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
-  });
-  return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
-}
-
 function pickUrl(result) {
   const url = result?.download || result?.dl_url || result?.dl;
   return url && /^https?:\/\//i.test(url) ? url : null;
@@ -66,22 +55,11 @@ function extractYouTubeId(input) {
 }
 
 async function resolveVideoInfo(text) {
-  const query = String(text || '').trim();
-
-  // EliteProTech search first — reliable for keywords, video IDs and full links.
-  try {
-    const result = await APIs.searchYouTube(query);
-    if (result?.url) return result;
-  } catch (err) {
-    console.log('[song] EliteProTech search failed:', err?.message || err);
-  }
-
-  // Fallback: yt-search, always bounded by a timeout so it can never hang the command.
-  if (query.includes('youtube.com') || query.includes('youtu.be')) {
-    const videoId = extractYouTubeId(query);
+  if (text.includes('youtube.com') || text.includes('youtu.be')) {
+    const videoId = extractYouTubeId(text);
     if (videoId) {
       try {
-        const info = await withTimeout(yts({ videoId }), SEARCH_TIMEOUT_MS, 'yt-search');
+        const info = await yts({ videoId });
         if (info?.videoId || info?.url) {
           return {
             url: info.url || `https://www.youtube.com/watch?v=${videoId}`,
@@ -95,14 +73,14 @@ async function resolveVideoInfo(text) {
       }
     }
     return {
-      url: query,
+      url: text.trim(),
       title: 'YouTube Audio',
-      thumbnail: videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : null,
+      thumbnail: null,
       timestamp: '—',
     };
   }
 
-  const search = await withTimeout(yts(query), SEARCH_TIMEOUT_MS, 'yt-search');
+  const search = await yts(text);
   if (!search || !search.videos.length) return null;
   return search.videos[0];
 }
