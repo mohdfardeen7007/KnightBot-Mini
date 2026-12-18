@@ -283,6 +283,14 @@ const APIs = {
     throw new Error('Okatsu ytmp3 returned no download');
   },
   
+  // EliteProTech base (the old eliteprotech-apis.zone.id deployment is dead)
+  eliteProTechBase() {
+    return (process.env.ELITEPROTECH_API_URL || 'https://eliteprotech-apis.vercel.app').replace(/\/$/, '');
+  },
+
+  // EliteProTech /play (metadata) + /download/ytmp3 (file).
+  // NOTE: /play's audio/video URLs are googlevideo.com links bound to the API
+  // server's proxy IP → 403 for everyone else, so the MP3 comes from /download/ytmp3.
   getEliteProTechDownloadByUrl: async (youtubeUrl) => {
     const AXIOS_DEFAULTS = {
       timeout: 60000,
@@ -291,7 +299,8 @@ const APIs = {
         'Accept': 'application/json, text/plain, */*'
       }
     };
-    
+    const base = APIs.eliteProTechBase();
+
     const tryRequest = async (getter, attempts = 3) => {
       let lastError;
       for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -306,16 +315,36 @@ const APIs = {
       }
       throw lastError;
     };
-    
-    const apiUrl = `https://eliteprotech-apis.zone.id/ytdown?url=${encodeURIComponent(youtubeUrl)}&format=mp3`;
-    const res = await tryRequest(() => axios.get(apiUrl, AXIOS_DEFAULTS));
-    if (res?.data?.success && res?.data?.downloadURL) {
-      return {
-        download: res.data.downloadURL,
-        title: res.data.title
-      };
+
+    // 1) Play API — title / thumbnail / duration
+    let meta = {};
+    try {
+      const playRes = await axios.get(`${base}/play`, { params: { url: youtubeUrl }, ...AXIOS_DEFAULTS });
+      if (playRes?.data?.success) {
+        meta = {
+          title: playRes.data.title || null,
+          thumbnail: playRes.data.thumbnail || null,
+          duration: playRes.data.duration || null
+        };
+      }
+    } catch (err) {
+      console.log('[EliteProTech] /play metadata failed:', err.message);
     }
-    throw new Error('EliteProTech ytdown returned no download');
+
+    // 2) Direct download — returns a public MP3 CDN URL
+    const res = await tryRequest(() => axios.get(`${base}/download/ytmp3`, {
+      params: { url: youtubeUrl },
+      ...AXIOS_DEFAULTS
+    }));
+    const file = res?.data?.download || res?.data?.result || {};
+    const download = file.downloadUrl || file.download_url || file.url;
+    if (!download) throw new Error('EliteProTech ytmp3 returned no download');
+
+    return {
+      download,
+      title: file.title || meta.title || null,
+      thumbnail: file.thumbnail || meta.thumbnail || null
+    };
   },
   
   getEliteProTechVideoByUrl: async (youtubeUrl) => {
